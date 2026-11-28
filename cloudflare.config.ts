@@ -1,19 +1,10 @@
 import { bindings, defineConfig, defineWorker } from "cf/config";
-import { createWorkersResponseStoreServiceBindingConfig } from "@vinext/cloudflare/cache/config";
 
-const responseStore = await createWorkersResponseStoreServiceBindingConfig({
-  worker: {
-    name: "turboprint-response-store",
-    compatibilityDate: "2026-11-28",
-  },
-  bucket: "turboprint-response-store-cache-bodies",
-});
-
-export const responseStoreServiceBinding = responseStore.serviceBindingWorker;
-
+// One Worker, deployed by Workers Builds on every push (`npm run deploy:vinext`). No cache Worker
+// and no R2 bucket: the site has no ISR or "use cache" and renders every public page per request,
+// so the Workers Response Store had nothing to keep (removed 2026-11-28; see vite.config.ts).
 export default defineConfig({
   worker: defineWorker({
-    ...responseStore.applicationWorker,
     name: "turboprint",
     entrypoint: "vinext/server/fetch-handler",
     compatibilityDate: "2026-11-28",
@@ -23,7 +14,6 @@ export default defineConfig({
       runWorkerFirst: ["/*", "!/_next/static/*", "!/*/_next/static/*"],
     },
     env: {
-      ...responseStore.applicationWorker.env,
       ASSETS: bindings.assets(),
       IMAGES: bindings.images(),
     },
