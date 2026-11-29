@@ -24,14 +24,21 @@ The owner asked for arrows to the previous and next design, "so that the user no
   - The catalogue then brings the design the visitor ended on into view, loading more cards if it's further down (`turboprint:last-design` in sessionStorage).
   - For that, the catalogue turns off the browser's own scroll restoring while it is open (`history.scrollRestoration = "manual"`): the browser was gliding the page back over the card, and the catalogue already restores its own place. Other pages keep the browser's restoring.
 - **Words**, in English and Malay: "Previous design / Rekaan sebelumnya", "Next design / Rekaan seterusnya", "Design 12 of 140 in … / Rekaan 12 daripada 140 dalam …", and the lists "all designs / semua rekaan", "results for “…” / hasil carian “…”".
-- **Checked** in a browser, 25 of 25:
+- **Back to your place, fixed for vinext (the live site's build).** Testing on vinext found that the catalogue's own return-to-place (Revision 16) never ran there. vinext's scroll memory was covering for it, gliding back over about a second.
+  - **The note came too late:** vinext draws the page inside its own popstate handler, registered before ours, so "coming back" was noted only after the catalogue had looked for it. `lib/flow.ts` now also notes it from the Navigation API's `navigate` event (`navigationType === "traverse"`), which fires before any popstate handler; browsers without it keep the popstate listener.
+  - **The place was saved as 0:** vinext scrolled the new page to the top before the catalogue closed. The catalogue now records scroll only while the address is still `/catalogue`.
+  - **The browser and router undid the card:** after bringing the last design's card into view, the catalogue checks again once scrolling settles (for 1.5s, unless the visitor scrolls). This covers the browser's or the router's own restoring.
+  - `<html data-scroll-behavior="smooth">` (Next 16 and vinext): the CSS's smooth scrolling stays for jumps within a page, and changing page no longer glides.
+- **Checked** in a browser, 25 of 25 on both Next.js and vinext:
   - Cards carry their list. The arrows show the right place and names, and the preview appears on hover and on keyboard focus.
   - Next, previous, → × 8 (past the 24 designs the catalogue had loaded) and ← all work. Three quick → presses step three designs, and two quick clicks step two.
   - The keys are left alone in the quantity box and with a photo full screen.
   - History doesn't pile up, and Back lands on the catalogue with the last design on screen.
   - Search results step only through the results ("1 / 27"). Arriving directly steps through the series (197 Sport Series designs).
   - No WCAG A/AA problems (axe). On the phone the arrows are on the first screen, a tap works, and nothing scrolls sideways. Malay labels are correct.
-  - Also still passing: page flow 15 of 15 (return to place by breadcrumb and by Back) and state machines 33 of 33.
+  - Also still passing: page flow 15 of 15 (return to place by breadcrumb and by Back), state machines 33 of 33, and the public suite 181 of 181.
+  - Under vinext, a double click arriving while the next design loads finds the loading skeleton (no arrow to press).
+- **Open, found while testing (not from this change):** on vinext, the slides between pages (`transitionTypes`, Revision 16) don't run. Five page-flow checks see no transition at all. Next.js plays them. The live site therefore changes pages without the slide until vinext supports React's view transitions.
 
 ## Revision 25 (2026-11-28): the rest of the testing round's problems fixed. Extends Revision 24.
 

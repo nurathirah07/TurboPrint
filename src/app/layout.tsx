@@ -70,7 +70,14 @@ export async function generateMetadata(): Promise<Metadata> {
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   const locale = await getLocale();
   return (
-    <html lang={LOCALE_INFO[locale].htmlLang} className={`${shock.variable} ${vorcas.variable} ${varsity.variable} ${purgatory.variable}`}>
+    // data-scroll-behavior="smooth": the CSS's smooth scrolling is for jumps within a page (the guide's
+    // "on this page" links). Changing page, and Back to a remembered place, happen at once instead of
+    // gliding from the top (Next 16 and vinext both honour it; DESIGN.md, Revision 26).
+    <html
+      lang={LOCALE_INFO[locale].htmlLang}
+      data-scroll-behavior="smooth"
+      className={`${shock.variable} ${vorcas.variable} ${varsity.variable} ${purgatory.variable}`}
+    >
       <body className="min-h-screen">{children}</body>
     </html>
   );

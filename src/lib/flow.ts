@@ -93,7 +93,16 @@ export function takeLastDesign(): string | null {
   }
 }
 
-// The browser's Back and Forward buttons count as coming back
+// The browser's Back and Forward buttons count as coming back. The note must be made before the
+// router draws the page it returns to: vinext draws it inside its own popstate handler, which is
+// registered first and so runs first (DESIGN.md, Revision 26). The Navigation API's "navigate"
+// event comes before any popstate handler; browsers without it use popstate (enough for Next.js).
 if (typeof window !== "undefined") {
+  type TraverseEvent = Event & { navigationType?: string; destination?: { url: string } };
+  const navigation = (window as Window & { navigation?: EventTarget }).navigation;
+  navigation?.addEventListener("navigate", (e) => {
+    const { navigationType, destination } = e as TraverseEvent;
+    if (navigationType === "traverse" && destination) noteReturn(new URL(destination.url).pathname);
+  });
   window.addEventListener("popstate", () => noteReturn(window.location.pathname));
 }

@@ -109,7 +109,10 @@ export function CatalogueBrowser({
       if (frame) return;
       frame = requestAnimationFrame(() => {
         frame = 0;
-        place.current.scrollY = window.scrollY;
+        // Only while the catalogue is the page: on the way to a design, the router may scroll the
+        // new page to the top before the catalogue has closed (vinext does), and that 0 isn't
+        // where the visitor was
+        if (window.location.pathname === "/catalogue") place.current.scrollY = window.scrollY;
       });
     };
     window.addEventListener("scroll", onScroll, { passive: true });
@@ -153,12 +156,31 @@ export function CatalogueBrowser({
     pendingScroll.current = null;
     window.scrollTo({ top: target.scrollY, behavior: "instant" });
     // The design they ended on: if its card isn't on screen there, bring it to the middle
-    if (!target.slug) return;
-    const card = [...document.querySelectorAll<HTMLAnchorElement>("section[data-paging] a[href^='/products/']")].find(
-      (a) => a.pathname === `/products/${target.slug}`,
-    );
-    const box = card?.getBoundingClientRect();
-    if (card && box && (box.top < 96 || box.bottom > window.innerHeight)) card.scrollIntoView({ block: "center", behavior: "instant" });
+    const slug = target.slug;
+    if (!slug) return;
+    const bring = () => {
+      const card = [...document.querySelectorAll<HTMLAnchorElement>("section[data-paging] a[href^='/products/']")].find(
+        (a) => a.pathname === `/products/${slug}`,
+      );
+      const box = card?.getBoundingClientRect();
+      if (card && box && (box.top < 96 || box.bottom > window.innerHeight)) card.scrollIntoView({ block: "center", behavior: "instant" });
+    };
+    bring();
+    // The router (vinext) or the browser may put back its own memory of the scroll a moment later.
+    // Once scrolling settles, check again, for 1.5s, unless the visitor has started scrolling themselves.
+    let settle = 0;
+    const onScroll = () => {
+      window.clearTimeout(settle);
+      settle = window.setTimeout(bring, 120);
+    };
+    const done = () => {
+      window.clearTimeout(settle);
+      window.removeEventListener("scroll", onScroll);
+      for (const type of ["wheel", "touchstart", "keydown", "pointerdown"]) window.removeEventListener(type, done);
+    };
+    window.addEventListener("scroll", onScroll, { passive: true });
+    for (const type of ["wheel", "touchstart", "keydown", "pointerdown"]) window.addEventListener(type, done, { passive: true });
+    window.setTimeout(done, 1500);
   });
 
   // The next batch arrives as the "Show more" button nears the screen (the first few times)
