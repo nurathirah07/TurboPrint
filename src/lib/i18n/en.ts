@@ -142,6 +142,15 @@ export const en = {
     orderPieces: (n: number) => `Order ${n} pcs on WhatsApp`,
     sizesAdded: (sizes: string) => `Sizes ${sizes} are added to your message.`,
     addDetails: "You can add names, numbers and other details in WhatsApp before sending.",
+    // Previous / next design (DESIGN.md, Revision 26). `list` is what the visitor was browsing.
+    previousDesign: "Previous design",
+    nextDesign: "Next design",
+    browse: (list: string) => `Browse ${list}`,
+    position: (n: number, total: number, list: string) => `Design ${n} of ${total} in ${list}`,
+    inList: (list: string) => `in ${list}`,
+    allDesigns: "all designs",
+    searchAll: (q: string) => `results for “${q}”`,
+    searchIn: (q: string, category: string) => `results for “${q}” in ${category}`,
   },
   about: {
     title: "About us",

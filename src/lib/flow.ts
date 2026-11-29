@@ -72,6 +72,27 @@ export function takeReturn(prefix: string): boolean {
   }
 }
 
+// The design the visitor ended on (DESIGN.md, Revision 26): they may have stepped through several
+// with previous / next, so on the way back the catalogue brings that design's card into view.
+const LAST_DESIGN_KEY = "turboprint:last-design";
+
+export function noteLastDesign(slug: string) {
+  try {
+    sessionStorage.setItem(LAST_DESIGN_KEY, slug);
+  } catch {}
+}
+
+/** The last design viewed (once) */
+export function takeLastDesign(): string | null {
+  try {
+    const slug = sessionStorage.getItem(LAST_DESIGN_KEY);
+    sessionStorage.removeItem(LAST_DESIGN_KEY);
+    return slug;
+  } catch {
+    return null;
+  }
+}
+
 // The browser's Back and Forward buttons count as coming back
 if (typeof window !== "undefined") {
   window.addEventListener("popstate", () => noteReturn(window.location.pathname));

@@ -5,8 +5,9 @@ import { SearchIcon, WhatsAppIcon } from "@/components/icons";
 import { ProductGrid } from "@/components/site/ProductCard";
 import { childrenOf, topLevel, withChildren } from "@/lib/categories";
 import { useI18n } from "@/lib/i18n/client";
-import { takeReturn } from "@/lib/flow";
-import { browse, paging, startBrowse } from "@/lib/machines";
+import { designsInView, viewQuery } from "@/lib/catalogue";
+import { takeLastDesign, takeReturn } from "@/lib/flow";
+import { BROWSE_PAGE, browse, paging, startBrowse } from "@/lib/machines";
 import type { Category, ProductSummary } from "@/lib/types";
 
 type Place = { key: string; limit: number; autoLoads: number; scrollY: number };
@@ -79,17 +80,14 @@ export function CatalogueBrowser({
   // (DESIGN.md, Revision 25). One the visitor opened by its link still shows, so they see where they are.
   const offered = (c: { id: string; slug: string }) => count(c.id) > 0 || c.slug === category || c.id === activeParent?.id;
   const series = allSeries.filter(offered);
-  const allowed = activeCategory ? new Set(withChildren(categories, activeCategory.id)) : null;
 
-  // Typing stays instant: the filtering follows a beat behind the keystrokes
+  // Typing stays instant: the filtering follows a beat behind the keystrokes. The same rule as the
+  // design page's previous / next (lib/catalogue.ts), so "next" is always the next card here.
   const deferredQuery = useDeferredValue(query);
   const q = deferredQuery.trim().toLowerCase();
-  const visible = products.filter((p) => {
-    if (allowed && !(p.category?.id && allowed.has(p.category.id))) return false;
-    if (!q) return true;
-    const parent = p.category?.parent_id ? byId.get(p.category.parent_id) : undefined;
-    return [p.name, p.category?.name, parent?.name].some((t) => t?.toLowerCase().includes(q));
-  });
+  const visible = designsInView(products, categories, { category, query: deferredQuery }, { categoryId: (p) => p.category?.id, name: (p) => p.name });
+  // Each card tells its design page which list it came from
+  const from = viewQuery({ category, query: deferredQuery });
   const shown = visible.slice(0, limit);
   // How the rest arrive: done · auto (as you scroll) · manual ("Show more")
   const pages = paging(state, visible.length);
@@ -122,12 +120,28 @@ export function CatalogueBrowser({
       rememberPlace(saved);
     };
   }, []);
-  const pendingScroll = useRef<{ limit: number; scrollY: number } | null>(null);
+  // The catalogue puts the visitor back in place itself (here), so the browser mustn't also restore
+  // its own memory of the scroll: it would glide the page back over the card brought into view.
+  // Only while the catalogue is open; every other page keeps the browser's own restoring.
   useEffect(() => {
+    const before = history.scrollRestoration;
+    history.scrollRestoration = "manual";
+    return () => {
+      history.scrollRestoration = before;
+    };
+  }, []);
+  const pendingScroll = useRef<{ limit: number; scrollY: number; slug: string | null } | null>(null);
+  useEffect(() => {
+    const last = takeLastDesign();
     const back = recallPlace(placeKey);
     if (!back) return;
-    pendingScroll.current = { limit: back.limit, scrollY: back.scrollY };
-    send({ type: "restore", limit: back.limit, autoLoads: back.autoLoads });
+    // The visitor may have stepped through several designs (previous / next, Revision 26): make sure
+    // the one they ended on is loaded, so its card can be brought into view
+    const at = last ? visible.findIndex((p) => p.slug === last) : -1;
+    const needed = at >= 0 ? Math.ceil((at + 1) / BROWSE_PAGE) * BROWSE_PAGE : 0;
+    const restoreLimit = Math.max(back.limit, needed);
+    pendingScroll.current = { limit: restoreLimit, scrollY: back.scrollY, slug: at >= 0 ? last : null };
+    send({ type: "restore", limit: restoreLimit, autoLoads: back.autoLoads });
     // Only once, when the catalogue first appears
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -138,6 +152,13 @@ export function CatalogueBrowser({
     if (!target || limit < target.limit) return;
     pendingScroll.current = null;
     window.scrollTo({ top: target.scrollY, behavior: "instant" });
+    // The design they ended on: if its card isn't on screen there, bring it to the middle
+    if (!target.slug) return;
+    const card = [...document.querySelectorAll<HTMLAnchorElement>("section[data-paging] a[href^='/products/']")].find(
+      (a) => a.pathname === `/products/${target.slug}`,
+    );
+    const box = card?.getBoundingClientRect();
+    if (card && box && (box.top < 96 || box.bottom > window.innerHeight)) card.scrollIntoView({ block: "center", behavior: "instant" });
   });
 
   // The next batch arrives as the "Show more" button nears the screen (the first few times)
@@ -313,7 +334,7 @@ export function CatalogueBrowser({
             // Keyed by category so switching category plays a short fade; typing doesn't
             <div key={category || "all"} className="animate-[fade-in_200ms_var(--ease-enter)]">
               {/* The first row loads straight away; each design is an h2 under the page's h1 */}
-              <ProductGrid products={shown} eagerFirst={4} heading={2} />
+              <ProductGrid products={shown} eagerFirst={4} heading={2} from={from} />
               {shown.length < visible.length && (
                 <div className="mt-12 flex flex-col items-center gap-3">
                   <p className="text-sm text-fg-muted tabular-nums">

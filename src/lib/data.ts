@@ -76,6 +76,22 @@ export const getCategories = cache(async (): Promise<Category[]> => {
 });
 
 /**
+ * Every design showing, in catalogue order (the same order as getCatalogue), with only what the
+ * design page's previous / next needs: where it is, its name, its photo and its category
+ * (DESIGN.md, Revision 26).
+ */
+export const getDesignOrder = cache(async () => {
+  const supabase = await createClient();
+  const { data } = await supabase
+    .from("products")
+    .select("id, slug, name, images, category_id")
+    .eq("is_active", true)
+    .order("sort_order")
+    .order("created_at", { ascending: false });
+  return (data ?? []) as Pick<Product, "id" | "slug" | "name" | "images" | "category_id">[];
+});
+
+/**
  * The categories visitors can usefully pick: those with at least one design showing. A category
  * counts its sub-categories' designs too. An empty one stays hidden until designs are added to it.
  */

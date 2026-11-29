@@ -1,5 +1,38 @@
 # TurboPrint — DESIGN.md
 
+## Revision 26 (2026-11-29): previous and next on a design's page.
+
+The owner asked for arrows to the previous and next design, "so that the user no need to go back manually", and asked that they be genuinely helpful.
+
+- **Where:** a compact `‹ 12 / 140 ›` on the right of the row above the design's name, opposite its series (and badge).
+  - On desktop that column is sticky, so the arrows stay in reach while the photos scroll by.
+  - On phones they sit just under the photo, still on the first screen (390 × 844: 539px down).
+  - They are kept off the photo itself: arrows there would read as "next photo".
+- **Which list:** the one the visitor was browsing (`src/lib/catalogue.ts`, `designsInView`, the same rule the catalogue filters with), so "next" is the next card they saw.
+  - Catalogue cards carry it in their address (`?from=<category slug | all>&q=<search>`, `viewQuery`).
+  - Arriving any other way (the home page, a shared link, a search engine), or if the design isn't in that list, it steps through the design's own series, and the address stays clean.
+  - Canonical addresses ignore these extras.
+- **The arrows** follow the icon-button rules:
+  - They are square 44px circles, like the home row's. Each one's accessible name is "Next design: <name>", with `aria-keyshortcuts`.
+  - Hovering one, or reaching it with the keyboard, shows where it goes: the photo, "Next design →" (with its key), the name and "in <list>". Touch screens skip the preview: a tap goes straight there.
+  - At the first or last design the arrow is faint and does nothing; the counter says where you are. Screen readers hear "Design 12 of 140 in Sport Series".
+- **Keys:** ← and → step, except while typing, with a modifier key, or with a photo full screen (there they browse photos).
+  - It is one listener for the whole visit, not one per page. While the next design slides in, React holds back the new page's effects, so a per-page listener was missing exactly when quick presses arrive.
+- **Quick presses aren't lost.** A step pressed while the last is still on its way (loading or sliding in) waits its turn, then steps from the design that has arrived. Before this, the browser dropped presses made in the first ~0.7 s, so → → → moved once.
+- **Speed and motion:** both neighbours are fetched about 0.6s after the page settles, so a step is near-instant. Previous slides the page right and next slides it left (`transitionTypes`, whatever the menu order says).
+- **History:** a step replaces the page in the browser's history. Back returns to the catalogue instead of walking through every design seen, and Previous is there for going back a design.
+  - The catalogue then brings the design the visitor ended on into view, loading more cards if it's further down (`turboprint:last-design` in sessionStorage).
+  - For that, the catalogue turns off the browser's own scroll restoring while it is open (`history.scrollRestoration = "manual"`): the browser was gliding the page back over the card, and the catalogue already restores its own place. Other pages keep the browser's restoring.
+- **Words**, in English and Malay: "Previous design / Rekaan sebelumnya", "Next design / Rekaan seterusnya", "Design 12 of 140 in … / Rekaan 12 daripada 140 dalam …", and the lists "all designs / semua rekaan", "results for “…” / hasil carian “…”".
+- **Checked** in a browser, 25 of 25:
+  - Cards carry their list. The arrows show the right place and names, and the preview appears on hover and on keyboard focus.
+  - Next, previous, → × 8 (past the 24 designs the catalogue had loaded) and ← all work. Three quick → presses step three designs, and two quick clicks step two.
+  - The keys are left alone in the quantity box and with a photo full screen.
+  - History doesn't pile up, and Back lands on the catalogue with the last design on screen.
+  - Search results step only through the results ("1 / 27"). Arriving directly steps through the series (197 Sport Series designs).
+  - No WCAG A/AA problems (axe). On the phone the arrows are on the first screen, a tap works, and nothing scrolls sideways. Malay labels are correct.
+  - Also still passing: page flow 15 of 15 (return to place by breadcrumb and by Back) and state machines 33 of 33.
+
 ## Revision 25 (2026-11-28): the rest of the testing round's problems fixed. Extends Revision 24.
 
 The owner asked to "fix all the problems". This is everything Revision 24 left open, except Admin's end-to-end test, which still needs the owner's test admin account.

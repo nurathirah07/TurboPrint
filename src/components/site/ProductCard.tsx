@@ -15,13 +15,14 @@ const SIZES = "(min-width: 1024px) 25vw, (min-width: 640px) 33vw, 50vw";
  * than lazily (`first`: and before anything else, the page's largest picture). `heading`: 2 in the
  * catalogue (under the page's h1), 3 under a section heading ("You may also like").
  */
-export function ProductCard({ product, eager = false, first = false, heading = 3 }: { product: ProductSummary; eager?: boolean; first?: boolean; heading?: 2 | 3 }) {
+export function ProductCard({ product, eager = false, first = false, heading = 3, from }: { product: ProductSummary; eager?: boolean; first?: boolean; heading?: 2 | 3; from?: string }) {
   const Heading = heading === 2 ? "h2" : "h3";
   const { t } = useI18n();
   const [cover, second] = product.images ?? [];
 
+  // `from`: the catalogue view this card is in, so the design page's previous / next follow it
   return (
-    <FlowLink href={`/products/${product.slug}`} intent className="group block">
+    <FlowLink href={`/products/${product.slug}${from ? `?${from}` : ""}`} intent className="group block">
       <ViewTransition name={productPhotoName(product.slug)} share="morph" default="none">
         {/* Square, and the whole photo shows: the catalogue posters are square, with the design
             code printed along their left edge, so nothing may be cropped */}
@@ -79,11 +80,11 @@ export function ProductCard({ product, eager = false, first = false, heading = 3
 }
 
 /** The designs in a grid; each card rises in as it comes up the screen, a row left to right (.stagger-grid) */
-export function ProductGrid({ products, eagerFirst = 0, heading = 3 }: { products: ProductSummary[]; eagerFirst?: number; heading?: 2 | 3 }) {
+export function ProductGrid({ products, eagerFirst = 0, heading = 3, from }: { products: ProductSummary[]; eagerFirst?: number; heading?: 2 | 3; from?: string }) {
   return (
     <div className="stagger-grid grid grid-cols-2 gap-x-4 gap-y-10 sm:grid-cols-3 lg:grid-cols-4">
       {products.map((p, i) => (
-        <ProductCard key={p.id} product={p} eager={i < eagerFirst} first={eagerFirst > 0 && i === 0} heading={heading} />
+        <ProductCard key={p.id} product={p} eager={i < eagerFirst} first={eagerFirst > 0 && i === 0} heading={heading} from={from} />
       ))}
     </div>
   );
