@@ -7,8 +7,9 @@ const LINKS = [
   { href: "/admin", label: "Dashboard" },
   { href: "/admin/products", label: "Products" },
   { href: "/admin/categories", label: "Categories" },
+  { href: "/admin/guide", label: "Jersey Guide" },
   { href: "/admin/feedback", label: "Feedback" },
-  { href: "/admin/photos", label: "Photos" },
+  { href: "/admin/photos", label: "Team photos" },
   { href: "/admin/faqs", label: "FAQs" },
   { href: "/admin/settings", label: "Settings" },
 ];

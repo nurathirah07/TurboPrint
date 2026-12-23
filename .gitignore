@@ -54,3 +54,6 @@ next-env.d.ts
 /supabase/.temp/
 # Font archives must never sit in a public folder
 /public/assets/fonts/*.zip
+
+# Claude Code settings for this PC only
+.claude/settings.local.json

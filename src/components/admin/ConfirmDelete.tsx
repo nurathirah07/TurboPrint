@@ -9,7 +9,20 @@ import { deleteStep } from "@/lib/machines";
  * Asking puts focus on "Cancel" (the safe choice, so a stray Enter never deletes); Cancel or
  * Escape goes back and returns focus to "Delete".
  */
-export function ConfirmDelete({ action, message }: { action: () => Promise<void>; message: string }) {
+export function ConfirmDelete({
+  action,
+  message,
+  label = "Delete",
+  confirmLabel = "Yes, delete",
+  busyLabel = "Deleting…",
+}: {
+  action: () => Promise<void>;
+  message: string;
+  /** For other undoable-only-by-hand actions, e.g. "Reset to original" */
+  label?: string;
+  confirmLabel?: string;
+  busyLabel?: string;
+}) {
   const [asking, setAsking] = useState(false);
   const [pending, startTransition] = useTransition();
   const step = deleteStep({ asking, pending });
@@ -37,7 +50,7 @@ export function ConfirmDelete({ action, message }: { action: () => Promise<void>
         onClick={() => setAsking(true)}
         className="text-sm font-medium text-red-400 hover:underline"
       >
-        Delete
+        {label}
       </button>
     );
   }
@@ -55,7 +68,7 @@ export function ConfirmDelete({ action, message }: { action: () => Promise<void>
         onClick={() => startTransition(() => action())}
         className="rounded-md bg-red-500 px-2.5 py-1 font-semibold text-white disabled:opacity-60"
       >
-        {step === "deleting" ? "Deleting…" : "Yes, delete"}
+        {step === "deleting" ? busyLabel : confirmLabel}
       </button>
       <button ref={cancelRef} type="button" disabled={step === "deleting"} onClick={cancel} className="text-muted hover:text-text disabled:opacity-60">
         Cancel

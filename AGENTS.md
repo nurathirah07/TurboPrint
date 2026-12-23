@@ -39,6 +39,7 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
   - It steps through the list in the address (`?from=<category|all>&q=`; `lib/catalogue.ts` is the one filter rule, shared with the catalogue), otherwise the design's series.
   - Steps replace the history entry. Presses during a step are queued, so in tests wait for `:active-view-transition` and `html[data-navigating]` to clear before reading the page.
   - Catalogue card links end in `?from=…`, so compare `a.pathname`, not `href`.
+- **Jersey Guide data** (DESIGN.md, Revision 27): prices, fabrics, collars and size charts come from `getGuide()` (`lib/data.ts`), edited in Admin > Jersey Guide. Until `supabase/migrations/2026-12-23-jersey-guide.sql` has run, each part falls back to the built-in copy in `lib/guide.ts`; keep that fallback when changing the guide. The price list is `#prices`, the first section.
 - **Categories for visitors:** use `getStockedCategories()` (only those with designs showing), not `getCategories()`, for anything a visitor can click. Admin uses the full list.
 - **Accessibility basics:** every public page starts with a skip link to `main#main`. Scan with axe-core (WCAG 2.2 A/AA) on desktop and phone with reduced motion on, so nothing is caught mid-animation. A button's `aria-label` must contain its visible text (label in name).
 - **Design history**: `DESIGN.md`, newest revision first. Read the top revisions before changing what visitors see.

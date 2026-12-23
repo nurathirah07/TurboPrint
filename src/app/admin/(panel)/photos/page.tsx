@@ -2,18 +2,19 @@ import { MediaManager } from "@/components/admin/MediaManager";
 import { requireAdmin } from "@/lib/auth";
 import type { Media } from "@/lib/types";
 
-export const metadata = { title: "Photos" };
+export const metadata = { title: "Team photos" };
 
 export default async function PhotosPage() {
   const { supabase } = await requireAdmin();
-  const { data, error } = await supabase.from("media").select("*").order("sort_order").order("created_at");
+  const { data, error } = await supabase.from("media").select("*").eq("kind", "team").order("sort_order").order("created_at");
   const items = (data as Media[] | null) ?? [];
 
   return (
     <div>
-      <h1 className="font-display text-2xl font-black tracking-wide uppercase">Photos</h1>
+      <h1 className="font-display text-2xl font-black tracking-wide uppercase">Team photos</h1>
       <p className="mt-1 text-sm text-muted">
-        Customer feedback appears on the home page; team photos appear on the About page.
+        Photos of your team, your workshop, or you at events. They appear on the About page. Customer feedback is under
+        Feedback.
       </p>
 
       {error && (
@@ -23,23 +24,10 @@ export default async function PhotosPage() {
         </p>
       )}
 
-      <section className="mt-10">
-        <h2 className="font-semibold">Customer feedback</h2>
-        <p className="mb-4 text-sm text-muted">Screenshots of reviews or messages, or photos customers sent you.</p>
-        <MediaManager
-          kind="feedback"
-          items={items.filter((m) => m.kind === "feedback")}
-          titleLabel="Customer or team name"
-          titlePlaceholder="e.g. FC Kelana"
-        />
-      </section>
-
-      <section className="mt-12">
-        <h2 className="font-semibold">Team &amp; on-site</h2>
-        <p className="mb-4 text-sm text-muted">Photos of your team, your workshop, or you at events.</p>
+      <section className="mt-8">
         <MediaManager
           kind="team"
-          items={items.filter((m) => m.kind === "team")}
+          items={items}
           titleLabel="Who or where"
           titlePlaceholder="e.g. Printing at our workshop"
         />

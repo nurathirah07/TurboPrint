@@ -2,7 +2,6 @@ import Image from "next/image";
 import { FacebookIcon, PenIcon, ShirtIcon, TruckIcon, WhatsAppIcon } from "@/components/icons";
 import { FaqList } from "@/components/site/FaqList";
 import { FlowLink } from "@/components/site/FlowLink";
-import { FeedbackCarousel } from "@/components/site/FeedbackCarousel";
 import { FeedbackWheel } from "@/components/site/FeedbackWheel";
 import { HeroArt } from "@/components/site/HeroArt";
 import { ProductShowcase } from "@/components/site/ProductShowcase";
@@ -11,7 +10,7 @@ import { StoryLink } from "@/components/site/StoryLink";
 // The About band's background: pale blue-white mist into near-black ("download (2).jpg")
 import aboutMist from "../../../public/assets/images/about-mist.jpg";
 import { getDictionary } from "@/lib/i18n/server";
-import { DEFAULT_SETTINGS, type CustomerQuote, type Faq, type Media, type Product, type Settings } from "@/lib/types";
+import { DEFAULT_SETTINGS, type CustomerQuote, type Faq, type Product, type Settings } from "@/lib/types";
 import { normalizePhone, orderMessage, whatsappLink } from "@/lib/utils";
 
 
@@ -36,7 +35,6 @@ export async function HomeView({
   showcase,
   featured,
   quotes,
-  feedback,
   faqs,
 }: {
   settings: Settings;
@@ -46,8 +44,6 @@ export async function HomeView({
   featured: boolean;
   /** Customers' own words (Admin > Feedback) */
   quotes: CustomerQuote[];
-  /** Screenshots of customers' messages (Admin > Photos) */
-  feedback: Media[];
   faqs: Faq[];
 }) {
   const t = await getDictionary();
@@ -223,24 +219,17 @@ export async function HomeView({
       </section>
 
       {/* ---------- Customer feedback (DESIGN.md, Revision 19) ----------
-          Their words on a turning wheel of cards (Admin > Feedback), full width under the heading,
-          then any screenshots of their messages (Admin > Photos). Hidden until there is real
-          feedback: nothing here is invented. */}
-      {(quotes.length > 0 || feedback.length > 0) && (
+          Their words on a turning wheel of cards (Admin > Feedback), full width under the heading.
+          Hidden until there is real feedback: nothing here is invented. (The message screenshots
+          that sat under it were taken out in Revision 27.) */}
+      {quotes.length > 0 && (
         <section className="flow-tint pb-16 lg:pb-22" aria-labelledby="home-feedback">
           <div className={`${wrap} pt-16 lg:pt-22`}>
             <SectionTitle id="home-feedback" title={t.home.feedbackTitle} intro={t.home.feedbackIntro} />
           </div>
-          {quotes.length > 0 && (
-            <div className="reveal mt-6 lg:mt-10">
-              <FeedbackWheel items={quotes} waLink={waLink} brandName={settings.brand_name} />
-            </div>
-          )}
-          {feedback.length > 0 && (
-            <div className={`${wrap} reveal ${quotes.length > 0 ? "mt-12 lg:mt-16" : "mt-12"}`}>
-              <FeedbackCarousel items={feedback} />
-            </div>
-          )}
+          <div className="reveal mt-6 lg:mt-10">
+            <FeedbackWheel items={quotes} waLink={waLink} brandName={settings.brand_name} />
+          </div>
         </section>
       )}
 

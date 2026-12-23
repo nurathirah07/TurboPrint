@@ -1,4 +1,4 @@
-import type { Age, CollarFamily, Cut, Fabric, FabricFamily, Unit } from "@/lib/guide";
+import type { Age, CollarFamily, Cut, FabricFamily, Unit } from "@/lib/guide";
 
 /**
  * English: the source dictionary for the public website. ms.ts must match its shape exactly
@@ -203,23 +203,30 @@ export const en = {
   guide: {
     title: "Jersey Guide",
     intro: (fabrics: number, collars: number) =>
-      `Size charts for every cut, our ${fabrics} fabrics and all ${collars} collar styles. Find your fit, pick a fabric, note the collar code, then send it to us on WhatsApp.`,
+      `Prices, size charts for every cut, our ${fabrics} fabrics and all ${collars} collar styles. Find your fit, pick a fabric, note the collar code, then send it to us on WhatsApp.`,
     onThisPage: "On this page",
+    // The price list (DESIGN.md, Revision 27)
+    prices: "Prices",
+    pricesIntro: "Per piece, for any design. Your colours, names and numbers are included.",
+    fromPrice: (price: string) => `From ${price}`,
+    quantity: "Quantity",
+    perPiece: "Per piece",
+    pieces: (min: number, max: number | null) => (max === null ? `${min}+ pcs` : min === max ? `${min} pcs` : `${min}–${max} pcs`),
+    addOns: "Add-ons",
+    addOnsIntro: "Added to the price per piece.",
+    fabricPrices: "Fabric",
+    includedFabrics: "Included",
+    upgradeFabrics: "Upgrades",
+    askFabrics: "Price on WhatsApp",
+    included: "Included",
+    priceOnWhatsApp: "Price on WhatsApp",
+    getQuote: "Get a quote on WhatsApp",
     sizeCharts: "Size charts",
     chartCount: (n: number) => `${n} charts`,
     fabrics: "Fabrics",
     fabricCount: (n: number) => `${n} fabrics`,
     fabricsIntro: "A close look at each one. Tell us the fabric name when you order.",
     fabricAlt: (name: string) => `${name} fabric, close up`,
-    fabricText: {
-      eyelet: "Mesh with small holes all over, so air moves through it. Light and cool.",
-      "mini-eyelet": "Like eyelet, with smaller holes set closer together. Smoother to look at and touch.",
-      interlock: "A smooth, dense knit with no holes. Soft, with a solid feel.",
-      diamond: "Small raised diamonds knitted into the fabric. Textured and solid.",
-      rjpk: "A fine ribbed texture with a sturdy, structured feel.",
-      ultron: "Smooth and silky, with a soft sheen. Light and flowing.",
-      jacquard: "A pattern knitted into the fabric itself, in the same colour as the fabric.",
-    } satisfies Record<Fabric, string>,
     fabricFamilies: { mesh: "Mesh", smooth: "Smooth", textured: "Textured" } satisfies Record<FabricFamily, string>,
     collarTypes: "Collar types",
     styleCount: (n: number) => `${n} styles`,
@@ -231,6 +238,7 @@ export const en = {
       "Pick the size with the same chest, or the next one up.",
     ],
     collarsIntro: "Tell us the code when you order, for example V03.",
+    collarAlt: (name: string) => `${name} collar`,
     newBadge: "New",
     notSureTitle: "Not sure about a size?",
     notSureText: "Send us your measurements and we'll tell you which size to pick.",
@@ -255,14 +263,11 @@ export const en = {
       `Size ${size}: chest ${chest} ${unit} laid flat, about ${around} ${unit} around the body.`,
     tableCaption: (cut: string, age: string, unitWord: string) =>
       `${cut}, ${age.toLowerCase()}. Measurements in ${unitWord}, taken with the jersey laid flat.`,
-    saveChart: "Save this chart (JPG)",
+    saveChart: "Save this chart",
     cmNote: "cm values are converted from inches and rounded.",
   },
   feedback: {
     list: "Customer feedback",
-    previous: "Previous feedback",
-    next: "Next feedback",
-    from: (name: string) => `Feedback from ${name}`,
     // The wheel of feedback cards (Revision 19)
     previousCard: "Previous card",
     nextCard: "Next card",

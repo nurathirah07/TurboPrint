@@ -4,6 +4,28 @@ import { getLocale } from "./i18n/server";
 import type { Locale } from "./i18n/locales";
 import { createClient } from "./supabase/server";
 import {
+  AGES,
+  CUTS,
+  DEFAULT_ADDONS,
+  DEFAULT_COLLARS,
+  DEFAULT_FABRICS,
+  DEFAULT_PRICE_NOTE,
+  DEFAULT_TIERS,
+  SIZE_CHARTS,
+  chartImage,
+  fabricImage,
+  sameAsOriginal,
+  type Age,
+  type Cut,
+  type GuideCollar,
+  type GuideFabric,
+  type PriceAddon,
+  type PriceTier,
+  type SizeCharts,
+  type SizeRow,
+} from "./guide";
+import { imageUrl } from "./utils";
+import {
   DEFAULT_SETTINGS,
   DEFAULT_SETTINGS_MS,
   LOCALIZED_SETTINGS,
@@ -229,3 +251,85 @@ export async function getTestimonials(): Promise<CustomerQuote[]> {
     return [{ id: t.id, name: t.name, detail: pick(locale, t.detail, t.detail_ms), quote, lang }];
   });
 }
+
+// ---------- The Jersey Guide (DESIGN.md, Revision 27) ----------------------------------------------
+
+/** A fabric as the guide shows it: its description in the visitor's language and its photo, if any */
+export type GuideFabricView = GuideFabric & { photo: string | null };
+/** A collar as the guide shows it: an uploaded photo, or none (then its line drawing, if it has one) */
+export type GuideCollarView = GuideCollar & { photo: string | null };
+
+export type Guide = {
+  priceListOn: boolean;
+  priceNote: string | null;
+  tiers: PriceTier[];
+  addons: PriceAddon[];
+  fabrics: GuideFabricView[];
+  collars: GuideCollarView[];
+  charts: SizeCharts;
+  /** The chart picture to download, per "cut-age": uploaded, the original while the numbers match it, or none */
+  chartPictures: Record<string, string | null>;
+};
+
+const num = (v: unknown) => Number(v ?? 0) || 0;
+
+/**
+ * Everything the Jersey Guide shows, edited in Admin > Jersey Guide. Each part falls back to the
+ * guide's starting content (lib/guide.ts) while its table isn't set up yet, so the page never breaks.
+ */
+export const getGuide = cache(async (): Promise<Guide> => {
+  const [supabase, locale] = await Promise.all([createClient(), getLocale()]);
+  const [tiersRes, addonsRes, fabricsRes, collarsRes, chartsRes, settingsRes] = await Promise.all([
+    supabase.from("price_tiers").select("id, min_qty, price").order("min_qty"),
+    supabase.from("price_addons").select("*").eq("is_active", true).order("sort_order").order("created_at"),
+    supabase.from("fabrics").select("*").eq("is_active", true).order("sort_order").order("created_at"),
+    supabase.from("collars").select("*").eq("is_active", true).order("sort_order").order("created_at"),
+    supabase.from("size_charts").select("cut, age, rows, image_path"),
+    supabase.from("settings").select("price_list_on, price_note, price_note_ms").eq("id", 1).maybeSingle(),
+  ]);
+
+  const tiers: PriceTier[] = tiersRes.error
+    ? DEFAULT_TIERS
+    : (tiersRes.data ?? []).map((t) => ({ id: t.id, min_qty: num(t.min_qty), price: num(t.price) }));
+  const addons: PriceAddon[] = (addonsRes.error ? DEFAULT_ADDONS : ((addonsRes.data ?? []) as PriceAddon[])).map((a) => ({
+    ...a,
+    name: pick(locale, a.name, a.name_ms),
+    price: num(a.price),
+  }));
+  const fabrics: GuideFabricView[] = (fabricsRes.error ? DEFAULT_FABRICS : ((fabricsRes.data ?? []) as GuideFabric[])).map((f) => ({
+    ...f,
+    description: f.description ? pick(locale, f.description, f.description_ms) : (f.description_ms ?? null),
+    upgrade_price: f.upgrade_price === null ? null : num(f.upgrade_price),
+    photo: f.image_path ? imageUrl(f.image_path) : fabricImage(f.slug),
+  }));
+  const collars: GuideCollarView[] = (collarsRes.error ? DEFAULT_COLLARS : ((collarsRes.data ?? []) as GuideCollar[])).map((c) => ({
+    ...c,
+    photo: c.image_path ? imageUrl(c.image_path) : null,
+  }));
+
+  // The size charts: the database's where it has them, the original ones otherwise
+  const charts = structuredClone(SIZE_CHARTS);
+  const uploaded: Record<string, string | null> = {};
+  if (!chartsRes.error) {
+    for (const row of (chartsRes.data ?? []) as { cut: Cut; age: Age; rows: SizeRow[]; image_path: string | null }[]) {
+      if (!charts[row.cut]?.[row.age] || !Array.isArray(row.rows)) continue;
+      charts[row.cut][row.age] = row.rows.map((r) => ({ size: String(r.size), chest: num(r.chest), length: num(r.length), sleeve: num(r.sleeve) }));
+      uploaded[`${row.cut}-${row.age}`] = row.image_path;
+    }
+  }
+  const chartPictures: Record<string, string | null> = {};
+  for (const { id: cut } of CUTS) {
+    for (const { id: age } of AGES) {
+      const path = uploaded[`${cut}-${age}`];
+      chartPictures[`${cut}-${age}`] = path ? imageUrl(path) : sameAsOriginal(cut, age, charts[cut][age]) ? chartImage(cut, age) : null;
+    }
+  }
+
+  // The price list's switch and note (before the migration: on, with the poster's note)
+  const s = settingsRes.error ? null : (settingsRes.data as { price_list_on?: boolean; price_note?: string | null; price_note_ms?: string | null } | null);
+  const priceListOn = s?.price_list_on ?? true;
+  const note = s ? pick(locale, s.price_note ?? null, s.price_note_ms) : locale === "ms" ? DEFAULT_PRICE_NOTE.ms : DEFAULT_PRICE_NOTE.en;
+
+  return { priceListOn, priceNote: filled(note) ? note : null, tiers, addons, fabrics, collars, charts, chartPictures };
+});
+

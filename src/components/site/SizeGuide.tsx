@@ -5,13 +5,12 @@ import { MeasureDiagram } from "@/components/site/MeasureDiagram";
 import {
   AGES,
   CUTS,
-  DEFAULT_SIZE,
-  SIZE_CHARTS,
-  chartImage,
   measure,
+  startSize,
   type Age,
   type Cut,
   type Dimension,
+  type SizeCharts,
   type Unit,
 } from "@/lib/guide";
 import { useI18n } from "@/lib/i18n/client";
@@ -34,15 +33,26 @@ const tab = (active: boolean) =>
  * measurements drawn on the jersey. The choice is kept in the address (?cut=&age=&unit=),
  * so a link to one exact chart can be sent on WhatsApp.
  */
-export function SizeGuide({ initial }: { initial: { cut: Cut; age: Age; unit: Unit } }) {
+export function SizeGuide({
+  initial,
+  charts,
+  pictures,
+}: {
+  initial: { cut: Cut; age: Age; unit: Unit };
+  /** The charts as edited in Admin > Jersey Guide (DESIGN.md, Revision 27) */
+  charts: SizeCharts;
+  /** The picture to download per "cut-age", or null when there is none that matches the numbers */
+  pictures: Record<string, string | null>;
+}) {
   const { t } = useI18n();
   const [cut, setCut] = useState(initial.cut);
   const [age, setAge] = useState(initial.age);
   const [unit, setUnit] = useState(initial.unit);
-  const [size, setSize] = useState(DEFAULT_SIZE[initial.age]);
+  const [size, setSize] = useState(() => startSize(charts[initial.cut][initial.age], initial.age));
   const [active, setActive] = useState<Dimension | null>(null);
 
-  const rows = SIZE_CHARTS[cut][age];
+  const rows = charts[cut][age];
+  const picture = pictures[`${cut}-${age}`];
   const row = rows.find((r) => r.size === size) ?? rows[0];
   const unitWord = t.guide.unitWords[unit];
 
@@ -61,7 +71,7 @@ export function SizeGuide({ initial }: { initial: { cut: Cut; age: Age; unit: Un
     remember({ cut: next });
   };
   const pickAge = (next: Age) => {
-    if (next !== age) setSize(DEFAULT_SIZE[next]);
+    if (next !== age) setSize(startSize(charts[cut][next], next));
     setAge(next);
     remember({ age: next });
   };
@@ -186,13 +196,21 @@ export function SizeGuide({ initial }: { initial: { cut: Cut; age: Age; unit: Un
           </table>
 
           <div className="mt-5 flex flex-col gap-2 text-sm sm:flex-row sm:items-center sm:justify-between">
-            <a
-              href={chartImage(cut, age)}
-              download
-              className="font-semibold text-fg underline-offset-4 transition-colors duration-150 hover:text-primary-text hover:underline"
-            >
-              {t.guide.saveChart}
-            </a>
+            {/* Only a picture that matches these numbers is offered */}
+            {picture ? (
+              <a
+                href={picture}
+                download
+                // An uploaded picture lives on Supabase, where browsers open it instead of saving it
+                target="_blank"
+                rel="noopener noreferrer"
+                className="font-semibold text-fg underline-offset-4 transition-colors duration-150 hover:text-primary-text hover:underline"
+              >
+                {t.guide.saveChart}
+              </a>
+            ) : (
+              <span />
+            )}
             {unit === "cm" && <p className="text-fg-subtle">{t.guide.cmNote}</p>}
           </div>
         </div>

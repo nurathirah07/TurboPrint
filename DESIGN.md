@@ -1,5 +1,29 @@
 # TurboPrint — DESIGN.md
 
+## Revision 27 (2026-12-23): prices on the Jersey Guide, and the guide edited in Admin.
+
+The owner sent their price poster and asked for it on the Jersey Guide, for an Admin section to change what the guide shows, and for the parts of Admin that are no longer needed to go. Their answers: all four parts editable (price list, fabrics, size charts, collar types); the price list first, in the site's own style; take out the message screenshots; add Lycra and keep Ultron and Jacquard, priced on WhatsApp.
+
+- **The price list** (`#prices`) is the guide's first section and the first line of "On this page" ("Prices: From RM19", the lowest price per piece).
+  - On the pale silver-blue (`.flow-tint`). The sections then alternate: prices tinted, sizes white, fabrics white, collars tinted. Without a price list, fabrics take the tint as before.
+  - **Quantity steps** are a real table (quantity, then price per piece). Each step runs up to the next step's quantity minus one; the last is "500+ pcs / 500 helai ke atas" (`tierRanges`). Prices are in the display face in the brand blue, like the measuring steps' numbers.
+  - Beside it: **add-ons** (Collar +RM5, Long sleeve +RM3, Muslimah +RM9) and **fabric prices** in three rows: Included, Upgrades (with +RM), Price on WhatsApp. These come from each fabric's own price, so the price list and the fabric cards can't disagree.
+  - Under both: the owner's line in bold ("Urgent orders welcome: ready in as little as 1 day." / "Terima order urgent: siap sepantas 1 hari.") and "Get a quote on WhatsApp". The message is the owner's Malay template, opening "Saya nak dapatkan sebut harga baju jersi."
+  - The poster's yellow-and-blue look stayed on the poster, as the owner chose; the numbers are the poster's.
+- **Fabrics** carry their price as a chip on the photo (Included, +RM13, Price on WhatsApp), where the collars carry "New". **Lycra** is new (Smooth, +RM13). Until the owner uploads its photo, the tile shows its name, so the grid keeps its rhythm. Groups with nothing showing are left out.
+- **Collar types** show an uploaded picture if there is one, else the line drawing for the code (`hasCollarArt`), else the code itself.
+- **Size charts** come from the database. "Save this chart" (no longer "(JPG)") offers an uploaded picture, or the original only while the numbers still match it (`sameAsOriginal`). A chart with new numbers and no picture offers no download, so a visitor never saves a picture that disagrees with the table. Uploaded pictures open in a new tab, because browsers won't save files from another site.
+- **Data:** `supabase/migrations/2026-12-23-jersey-guide.sql` adds `price_tiers`, `price_addons`, `fabrics`, `collars`, `size_charts` and three `settings` columns (`price_list_on`, `price_note`, `price_note_ms`), and fills them with the poster and the built-in guide. Anyone can read; admins write (RLS with `is_admin()`).
+  - `getGuide()` (`lib/data.ts`) reads it all. Until the migration has run, each part falls back to the built-in copy in `lib/guide.ts`, so the page never breaks.
+- **Admin > Jersey Guide** (`/admin/guide`), with four tabs in the page's order:
+  - **Prices:** show or hide the list; quantity steps (with a live "Shows as 1–4 pcs"); add-ons in English and Malay, in order; the line under it in both languages. Saving adds the new rows before removing the old ones, so a failed save never empties the price list.
+  - **Size charts:** pick the cut and age, then edit sizes and inches (add, move, remove rows); upload a picture to download; "Reset to original".
+  - **Fabrics and Collar types:** add, edit, hide and delete like FAQs. Each has its group, order, "Show on website" and one photo. Fabrics also have a description in both languages and a price (included, upgrade +RM, or on WhatsApp). Collars have a code (unique, which customers type on WhatsApp) and a "New" badge.
+  - Photos upload straight to storage under `guide/`. A replaced or removed photo is deleted once the form is saved.
+  - Until the migration has run, every tab says what to run instead of showing forms that can't save.
+- **Taken out:** the message screenshots under the feedback wheel (Admin > Photos > Customer feedback and `FeedbackCarousel`). Feedback is the customers' own words since Revision 18, and no screenshots had been added. Admin > Photos is now **Team photos**.
+- **Checked** in a browser on the built-in data: 44 of 44 across English and Malay at 1440px and 390px. That covers the order of the sections, the six steps, add-ons, fabric prices, the note, the WhatsApp template, the eight price chips, no sideways scroll, axe (WCAG 2.2 A/AA) clean and no page errors. Type check and lint are clean. Admin couldn't be tried in a browser without a test admin account.
+
 ## Revision 26 (2026-11-29): previous and next on a design's page.
 
 The owner asked for arrows to the previous and next design, "so that the user no need to go back manually", and asked that they be genuinely helpful.

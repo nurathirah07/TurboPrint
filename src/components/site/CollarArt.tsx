@@ -110,6 +110,9 @@ const ART: Record<string, Art> = {
 
 const line = { vectorEffect: "non-scaling-stroke" } as const;
 
+/** Whether a collar code has a line drawing (a new collar without one needs an uploaded photo) */
+export const hasCollarArt = (code: string) => code in ART;
+
 export function CollarArt({ code, className }: { code: string; className?: string }) {
   const art = ART[code];
   if (!art) return null;

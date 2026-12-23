@@ -6,6 +6,7 @@ import { requireAdmin } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { IMAGE_BUCKET } from "@/lib/supabase/env";
 import { QUOTE_MAX } from "@/lib/types";
+import { AGES, COLLAR_FAMILIES, CUTS, FABRIC_FAMILIES, type SizeRow } from "@/lib/guide";
 import { slugify } from "@/lib/utils";
 
 export type FormState = { error?: string; success?: string } | undefined;
@@ -52,7 +53,7 @@ export async function logout() {
 /** Makes a slug that no other product uses, e.g. "team-jersey", "team-jersey-2". */
 async function uniqueSlug(
   supabase: Awaited<ReturnType<typeof createClient>>,
-  table: "products" | "categories",
+  table: "products" | "categories" | "fabrics",
   name: string,
   ignoreId?: string | null,
 ) {
@@ -248,9 +249,11 @@ export async function saveSettings(_prev: FormState, formData: FormData): Promis
   return { success: "Settings saved. The website is updated." };
 }
 
-// ---------- Photos: customer feedback + team / on-site ------------------
+// ---------- Photos: team / on-site --------------------------------------
 
-const MEDIA_KINDS = ["feedback", "team"] as const;
+// Message screenshots were taken out on 2026-12-23 (DESIGN.md, Revision 27): feedback is now the
+// customers' own words (Admin > Feedback), so only team photos are left here.
+const MEDIA_KINDS = ["team"] as const;
 
 /** Adds photos that the browser has already uploaded to storage (one row per photo). */
 export async function addMedia(
@@ -397,5 +400,258 @@ export async function saveTestimonial(_prev: FormState, formData: FormData): Pro
 export async function deleteTestimonial(id: string) {
   const { supabase } = await requireAdmin();
   await supabase.from("testimonials").delete().eq("id", id);
+  revalidatePath("/", "layout");
+}
+
+// ---------- Jersey Guide (DESIGN.md, Revision 27) ------------------------------------------
+// The price list, fabrics, collar types and size charts. Until
+// supabase/migrations/2026-12-23-jersey-guide.sql has run, the website shows the built-in guide
+// and every save here says what to run.
+
+const GUIDE_SETUP =
+  "The Jersey Guide isn't set up yet. Run supabase/migrations/2026-12-23-jersey-guide.sql in the Supabase SQL Editor once, then save again.";
+const guideMissing = (error: { message: string; code?: string } | null) =>
+  !!error &&
+  (error.code === "42P01" ||
+    error.code === "PGRST205" ||
+    /price_tiers|price_addons|fabrics|collars|size_charts|price_list_on|price_note/.test(error.message));
+const guideError = (error: { message: string; code?: string }) => (guideMissing(error) ? GUIDE_SETUP : `Could not save: ${error.message}`);
+
+/** A price in ringgit from a form box: a number from 0, rounded to sen; null when empty or not a number */
+function ringgit(value: unknown) {
+  const raw = String(value ?? "").trim();
+  if (raw === "") return null;
+  const n = Number(raw);
+  return Number.isFinite(n) && n >= 0 && n < 100000 ? Math.round(n * 100) / 100 : null;
+}
+
+/** Only photos this Admin uploaded for the guide (the browser sends the storage path) */
+const guidePhoto = (fd: FormData, key = "image_path") => {
+  const path = text(fd, key);
+  return path && path.startsWith("guide/") ? path : null;
+};
+
+/** Removes a guide photo that was replaced or taken off, once the new one is saved */
+async function dropOldPhoto(supabase: Awaited<ReturnType<typeof createClient>>, oldPath: string | null | undefined, newPath: string | null) {
+  if (oldPath && oldPath !== newPath && oldPath.startsWith("guide/")) await supabase.storage.from(IMAGE_BUCKET).remove([oldPath]);
+}
+
+/**
+ * Swaps a whole list (quantity steps or add-ons): the new rows go in first and the old ones come
+ * out after, so a failed save never leaves the Jersey Guide without prices.
+ */
+async function replaceRows(
+  supabase: Awaited<ReturnType<typeof createClient>>,
+  table: "price_tiers" | "price_addons",
+  rows: Record<string, unknown>[],
+) {
+  const { data: old, error: readError } = await supabase.from(table).select("id");
+  if (readError) return guideError(readError);
+  if (rows.length) {
+    const { error } = await supabase.from(table).insert(rows);
+    if (error) return guideError(error);
+  }
+  const ids = (old ?? []).map((r: { id: string }) => r.id);
+  if (ids.length) {
+    const { error } = await supabase.from(table).delete().in("id", ids);
+    if (error) return guideError(error);
+  }
+  return null;
+}
+
+/** The price list: quantity steps, add-ons, the line under them, and whether it shows at all */
+export async function saveGuidePrices(_prev: FormState, formData: FormData): Promise<FormState> {
+  const { supabase } = await requireAdmin();
+  let input: { tiers?: { min_qty?: unknown; price?: unknown }[]; addons?: { name?: unknown; name_ms?: unknown; price?: unknown }[] };
+  try {
+    input = JSON.parse(String(formData.get("payload") ?? ""));
+  } catch {
+    return { error: "Could not read the price list. Refresh the page and try again." };
+  }
+
+  const tiers: { min_qty: number; price: number }[] = [];
+  for (const [i, tier] of (input.tiers ?? []).entries()) {
+    const min = Number(String(tier.min_qty ?? "").trim());
+    const price = ringgit(tier.price);
+    if (!Number.isInteger(min) || min < 1) return { error: `Quantity step ${i + 1}: write the number of pieces it starts at (a whole number, from 1).` };
+    if (price === null) return { error: `Quantity step ${i + 1}: write the price per piece in RM, for example 29 or 27.50.` };
+    if (tiers.some((t) => t.min_qty === min)) return { error: `Two quantity steps start at ${min} pieces. Give each step its own number.` };
+    tiers.push({ min_qty: min, price });
+  }
+
+  const addons: { name: string; name_ms: string | null; price: number; sort_order: number; is_active: boolean }[] = [];
+  for (const [i, addon] of (input.addons ?? []).entries()) {
+    const name = String(addon.name ?? "").trim();
+    const nameMs = String(addon.name_ms ?? "").trim();
+    const price = ringgit(addon.price);
+    if (!name) return { error: `Add-on ${i + 1}: write its name, for example Collar.` };
+    if (price === null) return { error: `${name}: write the extra price in RM, for example 5.` };
+    addons.push({ name, name_ms: nameMs || null, price, sort_order: i + 1, is_active: true });
+  }
+
+  const listOn = formData.get("price_list_on") === "on";
+  if (listOn && tiers.length === 0) return { error: "Add at least one quantity step, or turn the price list off." };
+
+  // Settings first: before the migration this is the save that fails, and nothing else is touched
+  const { error: settingsError } = await supabase
+    .from("settings")
+    .update({
+      price_list_on: listOn,
+      price_note: text(formData, "price_note"),
+      price_note_ms: text(formData, "price_note_ms"),
+      updated_at: new Date().toISOString(),
+    })
+    .eq("id", 1);
+  if (settingsError) return { error: guideError(settingsError) };
+
+  const tiersFailed = await replaceRows(supabase, "price_tiers", tiers);
+  if (tiersFailed) return { error: tiersFailed };
+  const addonsFailed = await replaceRows(supabase, "price_addons", addons);
+  if (addonsFailed) return { error: addonsFailed };
+
+  revalidatePath("/", "layout");
+  return { success: listOn ? "Price list saved. The Jersey Guide shows it now." : "Price list saved. It's hidden on the Jersey Guide." };
+}
+
+const PRICE_MODES = ["included", "upgrade", "ask"] as const;
+
+export async function saveFabric(_prev: FormState, formData: FormData): Promise<FormState> {
+  const { supabase } = await requireAdmin();
+  const id = text(formData, "id");
+  const name = text(formData, "name");
+  const family = text(formData, "family");
+  const priceMode = text(formData, "price_mode");
+  if (!name) return { error: "Write the fabric's name, as customers know it." };
+  if (!FABRIC_FAMILIES.some((f) => f.id === family)) return { error: "Choose the fabric's group." };
+  if (!PRICE_MODES.includes(priceMode as (typeof PRICE_MODES)[number])) return { error: "Choose how the fabric is priced." };
+  const upgrade = ringgit(formData.get("upgrade_price"));
+  if (priceMode === "upgrade" && upgrade === null) return { error: "Write the upgrade price in RM, for example 4." };
+
+  const imagePath = guidePhoto(formData);
+  const values = {
+    name,
+    family,
+    description: text(formData, "description"),
+    description_ms: text(formData, "description_ms"),
+    price_mode: priceMode,
+    upgrade_price: priceMode === "upgrade" ? upgrade : null,
+    image_path: imagePath,
+    sort_order: Number(text(formData, "sort_order") ?? 0) || 0,
+    is_active: id ? formData.get("is_active") === "on" : true,
+  };
+
+  if (id) {
+    const { data: old } = await supabase.from("fabrics").select("image_path").eq("id", id).maybeSingle();
+    const { error } = await supabase.from("fabrics").update(values).eq("id", id);
+    if (error) return { error: guideError(error) };
+    await dropOldPhoto(supabase, old?.image_path, imagePath);
+  } else {
+    const slug = await uniqueSlug(supabase, "fabrics", name);
+    const { error } = await supabase.from("fabrics").insert({ ...values, slug });
+    if (error) return { error: guideError(error) };
+  }
+
+  revalidatePath("/", "layout");
+  return { success: id ? `${name} updated.` : `${name} added.` };
+}
+
+export async function deleteFabric(id: string) {
+  const { supabase } = await requireAdmin();
+  const { data } = await supabase.from("fabrics").select("image_path").eq("id", id).maybeSingle();
+  await supabase.from("fabrics").delete().eq("id", id);
+  await dropOldPhoto(supabase, data?.image_path, null);
+  revalidatePath("/", "layout");
+}
+
+export async function saveCollar(_prev: FormState, formData: FormData): Promise<FormState> {
+  const { supabase } = await requireAdmin();
+  const id = text(formData, "id");
+  const code = text(formData, "code")?.toUpperCase().replace(/\s+/g, "") ?? null;
+  const name = text(formData, "name");
+  const family = text(formData, "family");
+  if (!code || !/^[A-Z0-9-]{1,10}$/.test(code)) return { error: "Write the collar's code, for example V07: letters and numbers, up to 10." };
+  if (!name) return { error: "Write the collar's name, for example V-Neck Zip." };
+  if (!COLLAR_FAMILIES.some((f) => f.id === family)) return { error: "Choose the collar's group." };
+
+  const imagePath = guidePhoto(formData);
+  const values = {
+    code,
+    name,
+    family,
+    is_new: formData.get("is_new") === "on",
+    image_path: imagePath,
+    sort_order: Number(text(formData, "sort_order") ?? 0) || 0,
+    is_active: id ? formData.get("is_active") === "on" : true,
+  };
+
+  const { data: old } = id ? await supabase.from("collars").select("image_path").eq("id", id).maybeSingle() : { data: null };
+  const { error } = id ? await supabase.from("collars").update(values).eq("id", id) : await supabase.from("collars").insert(values);
+  if (error) {
+    if (error.code === "23505") return { error: `Another collar already uses the code ${code}. Each collar needs its own code.` };
+    return { error: guideError(error) };
+  }
+  await dropOldPhoto(supabase, old?.image_path, imagePath);
+
+  revalidatePath("/", "layout");
+  return { success: id ? `${code} updated.` : `${code} added.` };
+}
+
+export async function deleteCollar(id: string) {
+  const { supabase } = await requireAdmin();
+  const { data } = await supabase.from("collars").select("image_path").eq("id", id).maybeSingle();
+  await supabase.from("collars").delete().eq("id", id);
+  await dropOldPhoto(supabase, data?.image_path, null);
+  revalidatePath("/", "layout");
+}
+
+/** One size chart (a cut for adults or kids): its rows in inches, and the picture to download */
+export async function saveSizeChart(_prev: FormState, formData: FormData): Promise<FormState> {
+  const { supabase } = await requireAdmin();
+  const cut = text(formData, "cut");
+  const age = text(formData, "age");
+  if (!CUTS.some((c) => c.id === cut) || !AGES.some((a) => a.id === age)) return { error: "Choose a chart first." };
+
+  let input: { size?: unknown; chest?: unknown; length?: unknown; sleeve?: unknown }[];
+  try {
+    input = JSON.parse(String(formData.get("rows") ?? ""));
+  } catch {
+    return { error: "Could not read the chart. Refresh the page and try again." };
+  }
+  if (!Array.isArray(input) || input.length === 0) return { error: "A chart needs at least one size." };
+
+  const rows: SizeRow[] = [];
+  for (const [i, row] of input.entries()) {
+    const size = String(row.size ?? "").trim().toUpperCase();
+    if (!size || size.length > 8) return { error: `Row ${i + 1}: write the size, for example M or 2XL.` };
+    if (rows.some((r) => r.size === size)) return { error: `The size ${size} is in the chart twice.` };
+    const inches = (v: unknown) => {
+      const n = Number(String(v ?? "").trim());
+      return String(v ?? "").trim() !== "" && Number.isFinite(n) && n > 0 && n <= 100 ? Math.round(n * 10) / 10 : null;
+    };
+    const chest = inches(row.chest), length = inches(row.length), sleeve = inches(row.sleeve);
+    if (chest === null || length === null || sleeve === null)
+      return { error: `${size}: write the chest, length and sleeve in inches, for example 20 or 20.5.` };
+    rows.push({ size, chest, length, sleeve });
+  }
+
+  const imagePath = guidePhoto(formData);
+  const { data: old, error: readError } = await supabase.from("size_charts").select("image_path").eq("cut", cut!).eq("age", age!).maybeSingle();
+  if (readError) return { error: guideError(readError) };
+  const { error } = await supabase
+    .from("size_charts")
+    .upsert({ cut, age, rows, image_path: imagePath, updated_at: new Date().toISOString() }, { onConflict: "cut,age" });
+  if (error) return { error: guideError(error) };
+  await dropOldPhoto(supabase, old?.image_path, imagePath);
+
+  revalidatePath("/", "layout");
+  return { success: "Chart saved. The Jersey Guide is updated." };
+}
+
+/** Back to the built-in chart and its original picture */
+export async function resetSizeChart(cut: string, age: string) {
+  const { supabase } = await requireAdmin();
+  const { data } = await supabase.from("size_charts").select("image_path").eq("cut", cut).eq("age", age).maybeSingle();
+  await supabase.from("size_charts").delete().eq("cut", cut).eq("age", age);
+  await dropOldPhoto(supabase, data?.image_path, null);
   revalidatePath("/", "layout");
 }
