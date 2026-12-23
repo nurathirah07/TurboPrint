@@ -170,7 +170,7 @@ export type GuideFabric = {
  * The site's own fabric photos (public/guide/fabrics/<slug>.webp): generated close-ups in one
  * colour each, only to tell the fabrics apart. A fabric without one shows its uploaded photo.
  */
-export const BUILT_IN_FABRIC_PHOTOS = ["eyelet", "mini-eyelet", "interlock", "ultron", "diamond", "rjpk", "jacquard"];
+export const BUILT_IN_FABRIC_PHOTOS = ["eyelet", "mini-eyelet", "interlock", "ultron", "diamond", "rjpk", "jacquard", "lycra"];
 export const fabricImage = (slug: string) => (BUILT_IN_FABRIC_PHOTOS.includes(slug) ? `/guide/fabrics/${slug}.webp` : null);
 
 const fabric = (
