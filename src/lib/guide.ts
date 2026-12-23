@@ -126,8 +126,8 @@ export const DEFAULT_ADDONS: PriceAddon[] = [
   { id: "a3", name: "Muslimah", name_ms: "Muslimah", price: 9, sort_order: 3, is_active: true },
 ];
 export const DEFAULT_PRICE_NOTE = {
-  en: "Urgent orders welcome: ready in as little as 1 day.",
-  ms: "Terima order urgent: siap sepantas 1 hari.",
+  en: "In a hurry? Ask us on WhatsApp – urgent orders can be ready in 1 day.",
+  ms: "Perlu cepat? Tanya kami di WhatsApp – order urgent boleh siap dalam 1 hari.",
 };
 
 /** RM29, or RM27.50 when there are cents */
